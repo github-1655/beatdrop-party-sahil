@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BEATDROP.PARTY — AI Virtual Party DJ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        neonPink: '#ff2a85',
+                        neonCyan: '#00f0ff',
+                        neonPurple: '#9d4edd',
+                        darkBg: '#09090b',
+                        cardBg: 'rgba(24, 24, 27, 0.7)',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Ambient Neon Background Glows */
+        .bg-glow {
+            position: fixed;
+            top: -10%;
+            left: -10%;
+            width: 50vw;
+            height: 50vw;
+            background: radial-gradient(circle, rgba(255, 42, 133, 0.12) 0%, rgba(0, 0, 0, 0) 70%);
+            z-index: -1;
+            pointer-events: none;
+        }
+        .bg-glow-2 {
+            position: fixed;
+            bottom: -10%;
+            right: -10%;
+            width: 50vw;
+            height: 50vw;
+            background: radial-gradient(circle, rgba(0, 240, 255, 0.1) 0%, rgba(0, 0, 0, 0) 70%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(24, 24, 27, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Neon Text & Borders */
+        .neon-text-pink {
+            text-shadow: 0 0 12px rgba(255, 42, 133, 0.6);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 12px rgba(0, 240, 255, 0.6);
+        }
+        .neon-btn {
+            background: linear-gradient(135deg, #ff2a85 0%, #9d4edd 100%);
+            box-shadow: 0 0 20px rgba(255, 42, 133, 0.4);
+            transition: all 0.25s ease;
+        }
+        .neon-btn:hover {
+            box-shadow: 0 0 30px rgba(255, 42, 133, 0.7);
+            transform: translateY(-1px);
+        }
+
+        /* Audio Visualizer Bars */
+        .visualizer-bar {
+            width: 5px;
+            border-radius: 9999px;
+            background: linear-gradient(to top, #ff2a85, #00f0ff);
+            animation: equalize 0.8s ease-in-out infinite alternate;
+        }
+        .visualizer-paused .visualizer-bar {
+            animation: none;
+            height: 6px !important;
+            opacity: 0.4;
+        }
+        @keyframes equalize {
+            0% { height: 8px; }
+            100% { height: 34px; }
+        }
+        .visualizer-bar:nth-child(1) { animation-delay: 0.1s; }
+        .visualizer-bar:nth-child(2) { animation-delay: 0.3s; }
+        .visualizer-bar:nth-child(3) { animation-delay: 0.05s; }
+        .visualizer-bar:nth-child(4) { animation-delay: 0.4s; }
+        .visualizer-bar:nth-child(5) { animation-delay: 0.2s; }
+        .visualizer-bar:nth-child(6) { animation-delay: 0.35s; }
+        .visualizer-bar:nth-child(7) { animation-delay: 0.15s; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #09090b; }
+        ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-neonPink selection:text-white">
+
+    <!-- Ambient Glows -->
+    <div class="bg-glow pointer-events-none -z-10"></div>
+    <div class="bg-glow-2 pointer-events-none -z-10"></div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-40 glass border-b border-white/10 pointer-events-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="resetToSetup()">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-neonPink to-neonPurple flex items-center justify-center shadow-lg shadow-neonPink/30">
+                    <i class="fa-solid fa-compact-disc fa-spin text-white text-lg" style="animation-duration: 4s;"></i>
+                </div>
+                <div>
+                    <span class="font-black text-lg sm:text-xl tracking-tight text-white">BEATDROP<span class="text-neonPink neon-text-pink">.PARTY</span></span>
+                    <span class="hidden sm:inline-block ml-2 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-neonCyan/10 text-neonCyan border border-neonCyan/30">AI DJ</span>
+                </div>
+            </div>
+
+            <!-- Monetization Actions -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="toggleProMode()" id="pro-toggle-btn" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold bg-zinc-800/80 hover:bg-zinc-700/80 text-zinc-300 border border-white/10 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles text-neonCyan"></i>
+                    <span class="hidden sm:inline">Preview Pro</span>
+                </button>
+                <button onclick="openModal('tip-modal')" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-zinc-800/80 hover:bg-zinc-700/80 text-zinc-200 border border-white/10 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-mug-hot text-amber-400"></i>
+                    <span class="hidden xs:inline">Tip DJ</span>
+                </button>
+                <button onclick="openModal('pro-modal')" id="go-pro-btn" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-white neon-btn flex items-center gap-1.5">
+                    <i class="fa-solid fa-crown text-yellow-300"></i>
+                    <span>Go Pro</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 pointer-events-auto flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+        <!-- VIEW 1: PARTY SETUP CONTROLS -->
+        <section id="setup-view" class="max-w-3xl mx-auto transition-all duration-500">
+            <div class="text-center mb-8 sm:mb-10">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-zinc-300 mb-4">
+                    <span class="w-2 h-2 rounded-full bg-green-400 animate-ping"></span>
+                    Auto-Mixes Only The Best Hook Drops
+                </div>
+                <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-3">
+                    Your Personal <span class="text-transparent bg-clip-text bg-gradient-to-r from-neonPink via-neonPurple to-neonCyan">AI Party DJ</span>
+                </h1>
+                <p class="text-zinc-400 text-sm sm:text-base max-w-xl mx-auto">
+                    Zero boring intros. Pick your vibe, and our AI jumps straight to the chorus drop and seamlessly transitions to the next banger.
+                </p>
+            </div>
+
+            <!-- Setup Card -->
+            <div class="glass rounded-3xl p-5 sm:p-8 shadow-2xl space-y-7">
+                
+                <!-- 1. Language Selector -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">
+                        <i class="fa-solid fa-language text-neonCyan mr-1.5"></i> 1. Select Language
+                    </label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="language-pills">
+                        <button type="button" data-value="Hindi" class="pill-btn active-pill px-4 py-3 rounded-xl text-sm font-semibold border transition text-center">Hindi</button>
+                        <button type="button" data-value="Punjabi" class="pill-btn px-4 py-3 rounded-xl text-sm font-semibold border transition text-center">Punjabi</button>
+                        <button type="button" data-value="English" class="pill-btn px-4 py-3 rounded-xl text-sm font-semibold border transition text-center">English</button>
+                        <button type="button" data-value="Mix" class="pill-btn px-4 py-3 rounded-xl text-sm font-semibold border transition text-center">🔥 All Mix</button>
+                    </div>
+                </div>
+
+                <!-- 2. Vibe / Genre Selector -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">
+                        <i class="fa-solid fa-music text-neonPink mr-1.5"></i> 2. Choose Vibe / Genre
+                    </label>
+                    <div class="grid grid-cols-2 gap-2.5" id="genre-pills">
+                        <button type="button" data-value="Bollywood Dance" class="pill-btn active-pill px-4 py-3 rounded-xl text-sm font-semibold border transition text-left flex items-center justify-between">
+                            <span>💃 Bollywood Dance</span>
+                        </button>
+                        <button type="button" data-value="Punjabi Bhangra" class="pill-btn px-4 py-3 rounded-xl text-sm font-semibold border transition text-left flex items-center justify-between">
+                            <span>🥁 Punjabi Bhangra</span>
+                        </button>
+                        <button type="button" data-value="Retro Classics" class="pill-btn px-4 py-3 rounded-xl text-sm font-semibold border transition text-left flex items-center justify-between">
+                            <span>🕺 Retro Classics</span>
+                        </button>
+                        <button type="button" data-value="Sufi/Chill" class="pill-btn px-4 py-3 rounded-xl text-sm font-semibold border transition text-left flex items-center justify-between">
+                            <span>✨ Sufi / Chill</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. Energy Level Selector -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">
+                        <i class="fa-solid fa-bolt text-yellow-400 mr-1.5"></i> 3. Energy Level
+                    </label>
+                    <div class="grid grid-cols-3 gap-2.5" id="energy-pills">
+                        <button type="button" data-value="Warming Up" class="pill-btn px-3 py-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center">☕ Warming Up</button>
+                        <button type="button" data-value="Peak" class="pill-btn active-pill px-3 py-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center">⚡ Peak</button>
+                        <button type="button" data-value="Only Bangers" class="pill-btn px-3 py-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center">🚀 Only Bangers</button>
+                    </div>
+                </div>
+
+                <!-- Start Button -->
+                <div class="pt-2">
+                    <button onclick="startParty()" class="w-full py-4 rounded-2xl text-base sm:text-lg font-extrabold text-white neon-btn flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-play"></i>
+                        <span>START THE PARTY</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: ACTIVE DJ DECK & PLAYER INTERFACE -->
+        <section id="deck-view" class="hidden space-y-6">
+            
+            <!-- Top Bar: Active Vibe & Back Button -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button onclick="resetToSetup()" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-300 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-sliders"></i> Change Vibe
+                    </button>
+                    <span id="active-vibe-badge" class="px-3 py-1.5 rounded-xl bg-neonPink/15 border border-neonPink/30 text-neonPink text-xs font-bold">
+                        Hindi • Bollywood Dance • Peak
+                    </span>
+                </div>
+                <div class="text-xs text-zinc-400 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-neonCyan animate-pulse"></span>
+                    <span>Hook-Drop Auto-Mix Active</span>
+                </div>
+            </div>
+
+            <!-- Main Deck Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left Column: Video Player & Now Playing (7 cols) -->
+                <div class="lg:col-span-7 space-y-4">
+                    <!-- YouTube Player Container -->
+                    <div class="glass rounded-3xl p-2 sm:p-3 overflow-hidden shadow-2xl relative">
+                        <div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black">
+                            <div id="youtube-player" class="w-full h-full"></div>
+                            <!-- Overlay if autoplay blocked -->
+                            <div id="play-overlay" class="hidden absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center cursor-pointer z-10" onclick="forcePlay()">
+                                <div class="w-16 h-16 rounded-full neon-btn flex items-center justify-center mb-3">
+                                    <i class="fa-solid fa-play text-2xl text-white ml-1"></i>
+                                </div>
+                                <p class="text-sm font-bold text-white">Tap to Unmute & Drop the Beat</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Now Playing Info & Controls -->
+                    <div class="glass rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-4 min-w-0 w-full sm:w-auto">
+                            <!-- Animated Visualizer -->
+                            <div id="visualizer" class="flex items-end gap-1 h-9 px-2 py-1 rounded-xl bg-white/5 border border-white/10 shrink-0">
+                                <div class="visualizer-bar"></div>
+                                <div class="visualizer-bar"></div>
+                                <div class="visualizer-bar"></div>
+                                <div class="visualizer-bar"></div>
+                                <div class="visualizer-bar"></div>
+                                <div class="visualizer-bar"></div>
+                                <div class="visualizer-bar"></div>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 mb-0.5">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-neonCyan/20 text-neonCyan">Now Playing</span>
+                                    <span id="track-energy-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-neonPink/20 text-neonPink">Peak</span>
+                                </div>
+                                <h2 id="now-playing-title" class="text-lg sm:text-xl font-extrabold text-white truncate">Loading Track...</h2>
+                                <p id="now-playing-artist" class="text-xs sm:text-sm text-zinc-400 truncate">AI DJ</p>
+                            </div>
+                        </div>
+
+                        <!-- Deck Controls -->
+                        <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end shrink-0">
+                            <button onclick="togglePlayPause()" id="play-pause-btn" class="w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition border border-white/10">
+                                <i class="fa-solid fa-pause"></i>
+                            </button>
+                            <button onclick="nextDrop()" class="px-4 py-2.5 rounded-xl neon-btn text-white text-sm font-bold flex items-center gap-2">
+                                <span>Next Drop</span>
+                                <i class="fa-solid fa-forward-step"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hook Progress Bar -->
+                    <div class="glass rounded-2xl px-5 py-3 flex items-center justify-between text-xs text-zinc-400">
+                        <span>Hook Timer: <strong id="hook-timer" class="text-white">00:35</strong></span>
+                        <div class="flex-1 mx-4 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                            <div id="hook-progress" class="h-full bg-gradient-to-r from-neonPink to-neonCyan w-0 transition-all duration-500"></div>
+                        </div>
+                        <span>Auto-Mix</span>
+                    </div>
+                </div>
+
+                <!-- Right Column: Up Next Queue & Song Request (5 cols) -->
+                <div class="lg:col-span-5 space-y-4">
+                    
+                    <!-- Request a Song Box -->
+                    <div class="glass rounded-3xl p-5">
+                        <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-microphone-lines text-neonPink"></i> Request a Song
+                        </h3>
+                        <form onsubmit="handleSongRequest(event)" class="flex gap-2">
+                            <input type="text" id="song-request-input" placeholder="Type song name (e.g. Kesariya, Brown Munde)..." required
+                                class="flex-1 bg-zinc-900/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-neonCyan transition">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-neonCyan/20 hover:bg-neonCyan/30 text-neonCyan border border-neonCyan/40 text-sm font-bold transition shrink-0">
+                                Add
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Up Next Queue -->
+                    <div class="glass rounded-3xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-list-ul text-neonCyan"></i> Up Next
+                            </h3>
+                            <span class="text-xs text-zinc-400">Next 3 Drops</span>
+                        </div>
+                        <div id="queue-list" class="space-y-2.5">
+                            <!-- Queue items injected via JS -->
+                        </div>
+                    </div>
+
+                    <!-- PRO FEATURE 1: DJ SOUNDBOARD -->
+                    <div class="glass rounded-3xl p-5 relative overflow-hidden border border-neonPink/20">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-sliders text-neonPink"></i> DJ Soundboard
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neonPink/20 text-neonPink border border-neonPink/30">Pro</span>
+                            </h3>
+                            <span id="soundboard-status" class="text-[11px] text-zinc-400 flex items-center gap-1">
+                                <i class="fa-solid fa-lock text-amber-400"></i> Locked
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            <button onclick="triggerSoundEffect('airhorn')" class="sfx-btn py-2.5 px-3 rounded-xl bg-white/5 hover:bg-neonPink/20 border border-white/10 hover:border-neonPink/50 text-xs font-bold text-white transition flex items-center justify-center gap-1.5 active:scale-95">
+                                <span>📢</span> Airhorn
+                            </button>
+                            <button onclick="triggerSoundEffect('rewind')" class="sfx-btn py-2.5 px-3 rounded-xl bg-white/5 hover:bg-neonCyan/20 border border-white/10 hover:border-neonCyan/50 text-xs font-bold text-white transition flex items-center justify-center gap-1.5 active:scale-95">
+                                <span>⏪</span> Rewind
+                            </button>
+                            <button onclick="triggerSoundEffect('cheer')" class="sfx-btn py-2.5 px-3 rounded-xl bg-white/5 hover:bg-neonPurple/20 border border-white/10 hover:border-neonPurple/50 text-xs font-bold text-white transition flex items-center justify-center gap-1.5 active:scale-95">
+                                <span>🙌</span> Cheer
+                            </button>
+                            <button onclick="triggerSoundEffect('laser')" class="sfx-btn py-2.5 px-3 rounded-xl bg-white/5 hover:bg-neonCyan/20 border border-white/10 hover:border-neonCyan/50 text-xs font-bold text-white transition flex items-center justify-center gap-1.5 active:scale-95">
+                                <span>⚡</span> Laser
+                            </button>
+                            <button onclick="triggerSoundEffect('bassdrop')" class="sfx-btn col-span-2 sm:col-span-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-neonPink/20 to-neonPurple/20 hover:from-neonPink/30 hover:to-neonPurple/30 border border-neonPink/30 text-xs font-bold text-white transition flex items-center justify-center gap-1.5 active:scale-95">
+                                <span>💥</span> Bass Drop
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- PRO FEATURE 2: CUSTOM CROSSFADE & HOOK TIMING -->
+                    <div class="glass rounded-3xl p-5 border border-neonCyan/20">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-wave-square text-neonCyan"></i> Auto-Mix Timing
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neonCyan/20 text-neonCyan border border-neonCyan/30">Pro</span>
+                            </h3>
+                            <span id="timing-status" class="text-[11px] text-zinc-400 flex items-center gap-1">
+                                <i class="fa-solid fa-lock text-amber-400"></i> Locked
+                            </span>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-zinc-300 font-medium">Hook Duration</span>
+                                    <span id="hook-duration-val" class="text-neonPink font-bold">35s</span>
+                                </div>
+                                <input type="range" id="hook-duration-slider" min="15" max="90" step="5" value="35" oninput="updateTimingControls()"
+                                    class="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-neonPink">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-zinc-300 font-medium">Crossfade Overlap</span>
+                                    <span id="crossfade-val" class="text-neonCyan font-bold">4s</span>
+                                </div>
+                                <input type="range" id="crossfade-slider" min="2" max="10" step="1" value="4" oninput="updateTimingControls()"
+                                    class="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-neonCyan">
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- MONETIZATION SLOT: SPONSORED / AD BANNER -->
+        <section id="ad-banner-section" class="mt-10">
+            <div class="glass rounded-2xl p-4 border border-dashed border-zinc-700 flex flex-col sm:flex-row items-center justify-between gap-4 bg-zinc-900/40">
+                <div class="flex items-center gap-3">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-400 border border-zinc-700">Sponsored</span>
+                    <div class="text-xs sm:text-sm text-zinc-300">
+                        <strong class="text-white">AdSense / Affiliate Banner Slot</strong> — Place your Google AdSense unit or Party Speaker / Amazon Affiliate link here.
+                    </div>
+                </div>
+                <a href="#pro" onclick="openModal('pro-modal'); return false;" class="px-4 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-neonCyan border border-neonCyan/30 transition shrink-0">
+                    Remove Ads <i class="fa-solid fa-arrow-right ml-1"></i>
+                </a>
+            </div>
+        </section>
+
+        <!-- ADSENSE-READY CONTENT: HOW-TO GUIDE & FAQ -->
+        <section id="guide-faq-section" class="mt-12 space-y-10">
+            <!-- How to Host a Virtual Party -->
+            <div class="glass rounded-3xl p-6 sm:p-8 border border-white/10">
+                <div class="mb-6">
+                    <span class="text-[11px] font-bold uppercase tracking-widest text-neonCyan">Party Guide</span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">How to Host a House Party with BEATDROP.PARTY</h2>
+                    <p class="text-sm text-zinc-400 mt-2">
+                        Skip the awkward silence and long song intros. BEATDROP.PARTY is an AI-assisted virtual party DJ that jumps straight to the best chorus drops and seamlessly transitions between tracks so your dance floor never loses momentum.
+                    </p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="p-5 rounded-2xl bg-white/5 border border-white/5">
+                        <div class="w-9 h-9 rounded-xl bg-neonPink/20 text-neonPink flex items-center justify-center font-black text-sm mb-3">1</div>
+                        <h3 class="text-base font-bold text-white mb-1.5">Pick Your Vibe</h3>
+                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            Choose your preferred language (Hindi, Punjabi, English, or All Mix), select a genre like Bollywood Dance or Bhangra, and set the energy level from Warming Up to Only Bangers.
+                        </p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white/5 border border-white/5">
+                        <div class="w-9 h-9 rounded-xl bg-neonCyan/20 text-neonCyan flex items-center justify-center font-black text-sm mb-3">2</div>
+                        <h3 class="text-base font-bold text-white mb-1.5">Let Auto-Mix Run</h3>
+                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            Our hook-drop engine automatically cues each music video to its peak chorus, plays it for the set hook duration, and smoothly fades out into the next track in your live queue.
+                        </p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white/5 border border-white/5">
+                        <div class="w-9 h-9 rounded-xl bg-neonPurple/20 text-neonPurple flex items-center justify-center font-black text-sm mb-3">3</div>
+                        <h3 class="text-base font-bold text-white mb-1.5">Take Requests &amp; Drop SFX</h3>
+                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            Let friends add their favorite tracks using the Request a Song box. Unlock Pro to trigger live DJ Soundboard effects like Airhorn, Rewind, and Bass Drop, or customize crossfade timing.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Frequently Asked Questions (FAQ) -->
+            <div class="glass rounded-3xl p-6 sm:p-8 border border-white/10">
+                <div class="mb-6">
+                    <span class="text-[11px] font-bold uppercase tracking-widest text-neonPink">Support</span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">Frequently Asked Questions</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="p-5 rounded-2xl bg-white/5 border border-white/5">
+                        <h3 class="text-sm sm:text-base font-bold text-white mb-1.5">Is BEATDROP.PARTY free to use?</h3>
+                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            Yes! You can host unlimited house parties, use the hook-based auto-mixer, and manage the live song queue completely for free. An optional Pro Party Pass is available for ad-free playback, the DJ Soundboard, and custom crossfade controls.
+                        </p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white/5 border border-white/5">
+                        <h3 class="text-sm sm:text-base font-bold text-white mb-1.5">Does it work on Smart TVs and phones?</h3>
+                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            Absolutely. BEATDROP.PARTY is fully responsive and works in any modern browser on Android, iOS, laptops, or Smart TVs. Connect your device to a Bluetooth speaker or cast your screen to a living room TV for the best experience.
+                        </p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white/5 border border-white/5">
+                        <h3 class="text-sm sm:text-base font-bold text-white mb-1.5">How does the Hook Timer &amp; Crossfade work?</h3>
+                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            Instead of playing a full 4-minute song, the Hook Timer counts down from 35 seconds (or 15s–90s in Pro) starting at the track's chorus. In the final seconds, the volume gently fades out before loading the next banger.
+                        </p>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-white/5 border border-white/5">
+                        <h3 class="text-sm sm:text-base font-bold text-white mb-1.5">Why do I see a tap-to-unmute overlay sometimes?</h3>
+                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            Mobile browsers block automatic audio playback until you interact with the page. Simply tap the neon play button once to unmute and let the AI DJ take over for the rest of the night.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 pointer-events-auto border-t border-white/5 py-6 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+            <p>© 2026 BEATDROP.PARTY — AI Virtual Party DJ. Built for non-stop house parties. <span class="text-zinc-400">Made by <span class="text-neonPink font-semibold">Sahil</span></span></p>
+            <div class="flex flex-wrap items-center gap-4">
+                <button onclick="openModal('about-modal')" class="hover:text-zinc-300 transition">About</button>
+                <button onclick="openModal('privacy-modal')" class="hover:text-zinc-300 transition">Privacy Policy</button>
+                <button onclick="openModal('contact-modal')" class="hover:text-zinc-300 transition">Contact</button>
+                <button onclick="openModal('pro-modal')" class="hover:text-zinc-300 transition">Pro Pass</button>
+                <button onclick="openModal('tip-modal')" class="hover:text-zinc-300 transition">Support</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL 1: PRO PARTY PASS (MONETIZATION) -->
+    <div id="pro-modal" class="fixed inset-0 z-50 hidden pointer-events-none items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass rounded-3xl max-w-md w-full p-6 sm:p-8 relative border border-neonPink/30 shadow-2xl shadow-neonPink/10">
+            <button onclick="closeModal('pro-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-neonPink to-neonPurple flex items-center justify-center mb-4 shadow-lg shadow-neonPink/30">
+                <i class="fa-solid fa-crown text-yellow-300 text-xl"></i>
+            </div>
+            <h3 class="text-2xl font-black text-white mb-2">Pro Party Pass</h3>
+            <p class="text-sm text-zinc-400 mb-5">Unlock the ultimate house party experience with zero interruptions.</p>
+            
+            <ul class="space-y-3 mb-6 text-sm text-zinc-200">
+                <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-neonCyan"></i> 100% Ad-Free Experience</li>
+                <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-neonCyan"></i> Unlimited Custom Song Requests</li>
+                <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-neonCyan"></i> Extended 60s+ Hook Drops & Longer Sets</li>
+                <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-neonCyan"></i> Save & Export Party Playlists</li>
+            </ul>
+
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/10 mb-6 flex items-center justify-between">
+                <div>
+                    <span class="text-xs text-zinc-400 block">One-time Weekend Pass</span>
+                    <span class="text-2xl font-black text-white">₹149 <span class="text-xs font-normal text-zinc-400">/ $2.99</span></span>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-green-500/20 text-green-400 text-xs font-bold">Instant Unlock</span>
+            </div>
+
+            <!-- Ready to connect to Razorpay / Stripe Payment Link -->
+            <button onclick="simulateCheckout('Pro Party Pass')" class="w-full py-3.5 rounded-xl neon-btn text-white font-bold text-sm flex items-center justify-center gap-2">
+                <span>Upgrade with Razorpay / Stripe</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 2: TIP / SUPPORT DJ (MONETIZATION) -->
+    <div id="tip-modal" class="fixed inset-0 z-50 hidden pointer-events-none items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass rounded-3xl max-w-md w-full p-6 sm:p-8 relative border border-neonCyan/30 shadow-2xl shadow-neonCyan/10">
+            <button onclick="closeModal('tip-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="w-12 h-12 rounded-2xl bg-zinc-800 border border-white/10 flex items-center justify-center mb-4">
+                <i class="fa-solid fa-mug-hot text-amber-400 text-xl"></i>
+            </div>
+            <h3 class="text-2xl font-black text-white mb-2">Tip the AI DJ</h3>
+            <p class="text-sm text-zinc-400 mb-5">Enjoying the party? Support server costs and keep the beats dropping!</p>
+            
+            <div class="grid grid-cols-3 gap-2.5 mb-6">
+                <button onclick="simulateCheckout('₹50 Tip')" class="py-3 rounded-xl bg-white/5 hover:bg-neonCyan/20 border border-white/10 hover:border-neonCyan/50 text-white font-bold text-sm transition">₹50</button>
+                <button onclick="simulateCheckout('₹100 Tip')" class="py-3 rounded-xl bg-white/5 hover:bg-neonCyan/20 border border-white/10 hover:border-neonCyan/50 text-white font-bold text-sm transition">₹100</button>
+                <button onclick="simulateCheckout('₹250 Tip')" class="py-3 rounded-xl bg-white/5 hover:bg-neonCyan/20 border border-white/10 hover:border-neonCyan/50 text-white font-bold text-sm transition">₹250</button>
+            </div>
+
+            <button onclick="simulateCheckout('Buy Me a Coffee')" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-sm flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-heart"></i>
+                <span>Send Tip via UPI / BuyMeACoffee</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ABOUT -->
+    <div id="about-modal" class="fixed inset-0 z-50 hidden pointer-events-none items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass rounded-3xl max-w-md w-full p-6 sm:p-8 relative border border-white/15 shadow-2xl">
+            <button onclick="closeModal('about-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-neonPink to-neonCyan flex items-center justify-center mb-4">
+                <i class="fa-solid fa-compact-disc text-white text-xl"></i>
+            </div>
+            <h3 class="text-2xl font-black text-white mb-2">About BEATDROP.PARTY</h3>
+            <p class="text-sm text-zinc-300 leading-relaxed mb-4">
+                BEATDROP.PARTY is a web-based AI Virtual Party DJ designed for effortless house parties. Instead of letting playlists drag through slow intros, it jumps directly to the hook drop of every track and auto-mixes the queue.
+            </p>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+                Created by <strong class="text-neonPink">Sahil</strong>. Built with modern web technologies, the YouTube IFrame Player API, and Web Audio synthesis.
+            </p>
+        </div>
+    </div>
+
+    <!-- MODAL 4: PRIVACY POLICY (ADSENSE COMPLIANT) -->
+    <div id="privacy-modal" class="fixed inset-0 z-50 hidden pointer-events-none items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass rounded-3xl max-w-lg w-full p-6 sm:p-8 relative border border-white/15 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <button onclick="closeModal('privacy-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 class="text-2xl font-black text-white mb-3">Privacy Policy</h3>
+            <div class="space-y-3 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                <p>
+                    At <strong>BEATDROP.PARTY</strong>, we respect your privacy. We do not require account registration or collect personal identification data to use the virtual DJ player.
+                </p>
+                <p>
+                    <strong>Google AdSense &amp; Cookies:</strong> Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads to our users based on their visit to this site and/or other sites on the Internet.
+                </p>
+                <p>
+                    <strong>Opting Out:</strong> Users may opt out of personalized advertising by visiting <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer" class="text-neonCyan underline">Google Ads Settings</a>.
+                </p>
+                <p>
+                    <strong>Third-Party Embeds:</strong> Music videos are streamed via the official YouTube IFrame Player API and are subject to YouTube's Terms of Service and Privacy Policy.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: CONTACT -->
+    <div id="contact-modal" class="fixed inset-0 z-50 hidden pointer-events-none items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass rounded-3xl max-w-md w-full p-6 sm:p-8 relative border border-neonCyan/30 shadow-2xl">
+            <button onclick="closeModal('contact-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 class="text-2xl font-black text-white mb-1">Contact Us</h3>
+            <p class="text-xs sm:text-sm text-zinc-400 mb-4">
+                Have feedback, song suggestions, or business inquiries? Reach us at <a href="mailto:contact@beatdrop.party" class="text-neonCyan underline">contact@beatdrop.party</a> or send a message below.
+            </p>
+            <form onsubmit="handleContactSubmit(event)" class="space-y-3">
+                <input type="text" id="contact-name" placeholder="Your Name" required class="w-full bg-zinc-900/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-neonCyan">
+                <input type="email" id="contact-email" placeholder="Your Email" required class="w-full bg-zinc-900/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-neonCyan">
+                <textarea id="contact-message" rows="3" placeholder="Your message..." required class="w-full bg-zinc-900/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-neonCyan"></textarea>
+                <button type="submit" class="w-full py-3 rounded-xl neon-btn text-white font-bold text-sm">Send Message</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <!-- Application Logic -->
+    <script>
+        // --- 1. CURATED TRACK DATABASE (Real YouTube IDs + Hook Timestamps) ---
+        const TRACK_DB = [
+            // Hindi / Bollywood Dance
+            { id: 'v7K4vG0sL3Q', title: 'Kala Chashma', artist: 'Amar Arshi, Badshah, Neha Kakkar', lang: 'Hindi', genre: 'Bollywood Dance', energy: 'Only Bangers', hookStart: 48, hookDuration: 35 },
+            { id: '1tVL11ULjYY', title: 'Badtameez Dil', artist: 'Benny Dayal, Shefali Alvares', lang: 'Hindi', genre: 'Bollywood Dance', energy: 'Peak', hookStart: 55, hookDuration: 35 },
+            { id: 'NTHz9ephYTw', title: 'Kar Gayi Chull', artist: 'Badshah, Fazilpuria, Neha Kakkar', lang: 'Hindi', genre: 'Bollywood Dance', energy: 'Peak', hookStart: 42, hookDuration: 35 },
+            { id: 'k4yXQkG2s1E', title: 'Nashe Si Chadh Gayi', artist: 'Arijit Singh, Caralisa Monteiro', lang: 'Hindi', genre: 'Bollywood Dance', energy: 'Warming Up', hookStart: 50, hookDuration: 35 },
+            // Punjabi Bhangra
+            { id: 'j3X7vhvqi_E', title: 'Brown Munde', artist: 'AP Dhillon, Gurinder Gill', lang: 'Punjabi', genre: 'Punjabi Bhangra', energy: 'Peak', hookStart: 45, hookDuration: 35 },
+            { id: '1BVgpX4w0Wk', title: 'Excuses', artist: 'AP Dhillon, Intense', lang: 'Punjabi', genre: 'Punjabi Bhangra', energy: 'Warming Up', hookStart: 38, hookDuration: 35 },
+            { id: 'dZ0fwJojhrs', title: '3 Peg', artist: 'Sharry Mann', lang: 'Punjabi', genre: 'Punjabi Bhangra', energy: 'Only Bangers', hookStart: 52, hookDuration: 35 },
+            { id: 'z1r3p1q8k2o', title: 'Lover', artist: 'Diljit Dosanjh', lang: 'Punjabi', genre: 'Punjabi Bhangra', energy: 'Warming Up', hookStart: 40, hookDuration: 35 },
+            // English
+            { id: '4NRXx6U8ABQ', title: 'Blinding Lights', artist: 'The Weeknd', lang: 'English', genre: 'Bollywood Dance', energy: 'Peak', hookStart: 52, hookDuration: 35 },
+            { id: 'TUVcZfQe-Kw', title: 'Levitating', artist: 'Dua Lipa', lang: 'English', genre: 'Bollywood Dance', energy: 'Only Bangers', hookStart: 45, hookDuration: 35 },
+            { id: 'OPf0YbXqDm0', title: 'Uptown Funk', artist: 'Mark Ronson ft. Bruno Mars', lang: 'English', genre: 'Retro Classics', energy: 'Only Bangers', hookStart: 60, hookDuration: 35 },
+            // Retro & Sufi/Chill
+            { id: '6d5ST3_l_1c', title: 'O Haseena Zulfonwale', artist: 'Mohammed Rafi, Asha Bhosle', lang: 'Hindi', genre: 'Retro Classics', energy: 'Peak', hookStart: 45, hookDuration: 35 },
+            { id: 'BddP6PYo2gs', title: 'Kesariya', artist: 'Arijit Singh', lang: 'Hindi', genre: 'Sufi/Chill', energy: 'Warming Up', hookStart: 50, hookDuration: 35 },
+            { id: 'sK7riqg2mr4', title: 'Agar Tum Saath Ho', artist: 'Alka Yagnik, Arijit Singh', lang: 'Hindi', genre: 'Sufi/Chill', energy: 'Warming Up', hookStart: 60, hookDuration: 35 }
+        ];
+
+        // --- 2. STATE MANAGEMENT ---
+        let partyConfig = {
+            language: 'Hindi',
+            genre: 'Bollywood Dance',
+            energy: 'Peak'
+        };
+        let queue = [];
+        let currentTrack = null;
+        let player = null;
+        let isPlaying = false;
+        let hookInterval = null;
+        let timeRemaining = 35;
+        let isProMode = false;
+        let customHookDuration = 35;
+        let crossfadeDuration = 4;
+        let audioCtx = null;
+
+        // --- 3. PILL SELECTORS LOGIC ---
+        function setupPills(containerId, configKey) {
+            const container = document.getElementById(containerId);
+            const buttons = container.querySelectorAll('.pill-btn');
+            buttons.forEach(btn => {
+                // Apply default styles
+                updatePillStyle(btn, btn.classList.contains('active-pill'));
+                btn.addEventListener('click', () => {
+                    buttons.forEach(b => {
+                        b.classList.remove('active-pill');
+                        updatePillStyle(b, false);
+                    });
+                    btn.classList.add('active-pill');
+                    updatePillStyle(btn, true);
+                    partyConfig[configKey] = btn.getAttribute('data-value');
+                });
+            });
+        }
+
+        function updatePillStyle(btn, isActive) {
+            if (isActive) {
+                btn.className = 'pill-btn active-pill px-4 py-3 rounded-xl text-xs sm:text-sm font-bold border transition bg-neonPink/20 border-neonPink text-white shadow-lg shadow-neonPink/20';
+            } else {
+                btn.className = 'pill-btn px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold border transition bg-zinc-900/70 border-white/10 text-zinc-400 hover:text-white hover:border-white/25';
+            }
+        }
+
+        setupPills('language-pills', 'language');
+        setupPills('genre-pills', 'genre');
+        setupPills('energy-pills', 'energy');
+
+        // --- 4. PARTY & QUEUE ENGINE ---
+        function buildQueue() {
+            // Filter tracks based on selection, fallback to all if too few
+            let filtered = TRACK_DB.filter(t => {
+                const langMatch = partyConfig.language === 'Mix' || t.lang === partyConfig.language;
+                const genreMatch = t.genre === partyConfig.genre;
+                return langMatch && genreMatch;
+            });
+
+            if (filtered.length < 4) {
+                filtered = TRACK_DB.filter(t => partyConfig.language === 'Mix' || t.lang === partyConfig.language);
+            }
+            if (filtered.length < 4) {
+                filtered = [...TRACK_DB];
+            }
+
+            // Shuffle
+            queue = filtered.sort(() => Math.random() - 0.5);
+        }
+
+        function startParty() {
+            buildQueue();
+            document.getElementById('setup-view').classList.add('hidden');
+            document.getElementById('deck-view').classList.remove('hidden');
+            document.getElementById('active-vibe-badge').textContent = `${partyConfig.language} • ${partyConfig.genre} • ${partyConfig.energy}`;
+            
+            playNextTrack();
+        }
+
+        function resetToSetup() {
+            clearInterval(hookInterval);
+            if (player && typeof player.stopVideo === 'function') {
+                player.stopVideo();
+            }
+            document.getElementById('deck-view').classList.add('hidden');
+            document.getElementById('setup-view').classList.remove('hidden');
+        }
+
+        function playNextTrack() {
+            if (queue.length === 0) buildQueue();
+            currentTrack = queue.shift();
+            // Keep queue populated
+            if (queue.length < 3) {
+                const extra = TRACK_DB[Math.floor(Math.random() * TRACK_DB.length)];
+                queue.push(extra);
+            }
+
+            updateNowPlayingUI();
+            renderQueue();
+            loadYouTubeTrack(currentTrack);
+        }
+
+        function nextDrop() {
+            showToast('Skipping to next hook drop!', 'info');
+            playNextTrack();
+        }
+
+        function updateNowPlayingUI() {
+            document.getElementById('now-playing-title').textContent = currentTrack.title;
+            document.getElementById('now-playing-artist').textContent = currentTrack.artist;
+            document.getElementById('track-energy-badge').textContent = currentTrack.energy;
+        }
+
+        function renderQueue() {
+            const list = document.getElementById('queue-list');
+            list.innerHTML = '';
+            const upNext = queue.slice(0, 3);
+
+            upNext.forEach((track, index) => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/5 hover:border-white/15 transition';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="text-xs font-bold text-zinc-500 w-4">${index + 1}</span>
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-white truncate">${track.title}</p>
+                            <p class="text-xs text-zinc-400 truncate">${track.artist}</p>
+                        </div>
+                    </div>
+                    <button onclick="skipQueueItem(${index})" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 transition shrink-0 ml-2">
+                        Skip
+                    </button>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function skipQueueItem(index) {
+            queue.splice(index, 1);
+            if (queue.length < 3) {
+                queue.push(TRACK_DB[Math.floor(Math.random() * TRACK_DB.length)]);
+            }
+            renderQueue();
+            showToast('Track removed from queue', 'info');
+        }
+
+        function handleSongRequest(e) {
+            e.preventDefault();
+            const input = document.getElementById('song-request-input');
+            const query = input.value.trim();
+            if (!query) return;
+
+            // Pick a random real ID as fallback for demo, or match from DB
+            const match = TRACK_DB.find(t => t.title.toLowerCase().includes(query.toLowerCase())) || TRACK_DB[Math.floor(Math.random() * TRACK_DB.length)];
+            const requestedTrack = {
+                ...match,
+                title: query,
+                artist: 'Requested by Party Guest',
+                energy: 'Request 🔥'
+            };
+
+            queue.unshift(requestedTrack);
+            renderQueue();
+            input.value = '';
+            showToast(`"${query}" added to the top of the queue!`, 'success');
+        }
+
+        // --- 5. YOUTUBE IFRAME PLAYER INTEGRATION ---
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('youtube-player', {
+                height: '100%',
+                width: '100%',
+                videoId: TRACK_DB[0].id,
+                playerVars: {
+                    'autoplay': 0,
+                    'controls': 1,
+                    'rel': 0,
+                    'modestbranding': 1,
+                    'playsinline': 1
+                },
+                events: {
+                    'onStateChange': onPlayerStateChange
+                }
+            });
+        }
+
+        function loadYouTubeTrack(track) {
+            if (player && typeof player.loadVideoById === 'function') {
+                player.setVolume(100);
+                player.loadVideoById({
+                    videoId: track.id,
+                    startSeconds: track.hookStart
+                });
+                isPlaying = true;
+                updatePlayPauseUI();
+                const duration = isProMode ? customHookDuration : track.hookDuration;
+                startHookTimer(duration);
+            } else {
+                // Fallback if API still loading
+                setTimeout(() => loadYouTubeTrack(track), 500);
+            }
+        }
+
+        function onPlayerStateChange(event) {
+            if (event.data === YT.PlayerState.PLAYING) {
+                isPlaying = true;
+                document.getElementById('play-overlay').classList.add('hidden');
+                updatePlayPauseUI();
+            } else if (event.data === YT.PlayerState.PAUSED) {
+                isPlaying = false;
+                updatePlayPauseUI();
+            } else if (event.data === YT.PlayerState.ENDED) {
+                playNextTrack();
+            }
+        }
+
+        function togglePlayPause() {
+            if (!player) return;
+            if (isPlaying) {
+                player.pauseVideo();
+                clearInterval(hookInterval);
+            } else {
+                player.playVideo();
+                startHookTimer(timeRemaining);
+            }
+        }
+
+        function forcePlay() {
+            if (player) {
+                player.playVideo();
+                document.getElementById('play-overlay').classList.add('hidden');
+            }
+        }
+
+        function updatePlayPauseUI() {
+            const btn = document.getElementById('play-pause-btn');
+            const vis = document.getElementById('visualizer');
+            if (isPlaying) {
+                btn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+                vis.classList.remove('visualizer-paused');
+            } else {
+                btn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                vis.classList.add('visualizer-paused');
+            }
+        }
+
+        function startHookTimer(duration) {
+            clearInterval(hookInterval);
+            timeRemaining = duration;
+            const total = duration;
+            
+            hookInterval = setInterval(() => {
+                if (!isPlaying) return;
+                timeRemaining--;
+                const mins = String(Math.floor(timeRemaining / 60)).padStart(2, '0');
+                const secs = String(timeRemaining % 60).padStart(2, '0');
+                document.getElementById('hook-timer').textContent = `${mins}:${secs}`;
+                
+                const pct = ((total - timeRemaining) / total) * 100;
+                document.getElementById('hook-progress').style.width = `${pct}%`;
+
+                // Smooth Crossfade Volume Fade-out
+                if (player && typeof player.setVolume === 'function') {
+                    if (timeRemaining <= crossfadeDuration && timeRemaining > 0) {
+                        const vol = Math.max(10, Math.round((timeRemaining / crossfadeDuration) * 100));
+                        player.setVolume(vol);
+                    } else if (timeRemaining > crossfadeDuration) {
+                        player.setVolume(100);
+                    }
+                }
+
+                if (timeRemaining <= 0) {
+                    clearInterval(hookInterval);
+                    playNextTrack();
+                }
+            }, 1000);
+        }
+
+        // --- 6. PRO FEATURES: SOUNDBOARD & TIMING CONTROLS ---
+        function toggleProMode() {
+            isProMode = !isProMode;
+            const toggleBtn = document.getElementById('pro-toggle-btn');
+            const goProBtn = document.getElementById('go-pro-btn');
+            const adBanner = document.getElementById('ad-banner-section');
+            const sbStatus = document.getElementById('soundboard-status');
+            const tmStatus = document.getElementById('timing-status');
+
+            if (isProMode) {
+                toggleBtn.innerHTML = '<i class="fa-solid fa-check text-green-400"></i> <span class="hidden sm:inline">Pro Active</span>';
+                toggleBtn.classList.add('border-green-500/40', 'bg-green-500/10', 'text-green-300');
+                goProBtn.innerHTML = '<i class="fa-solid fa-crown text-yellow-300"></i> <span>PRO</span>';
+                if (adBanner) adBanner.classList.add('hidden');
+                sbStatus.innerHTML = '<i class="fa-solid fa-unlock text-green-400"></i> Ready';
+                tmStatus.innerHTML = '<i class="fa-solid fa-unlock text-green-400"></i> Active';
+                showToast('Pro Mode Activated! Soundboard, Custom Timing & Ad-Free unlocked.', 'success');
+            } else {
+                toggleBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles text-neonCyan"></i> <span class="hidden sm:inline">Preview Pro</span>';
+                toggleBtn.classList.remove('border-green-500/40', 'bg-green-500/10', 'text-green-300');
+                goProBtn.innerHTML = '<i class="fa-solid fa-crown text-yellow-300"></i> <span>Go Pro</span>';
+                if (adBanner) adBanner.classList.remove('hidden');
+                sbStatus.innerHTML = '<i class="fa-solid fa-lock text-amber-400"></i> Locked';
+                tmStatus.innerHTML = '<i class="fa-solid fa-lock text-amber-400"></i> Locked';
+                showToast('Switched back to Free Mode.', 'info');
+            }
+        }
+
+        function updateTimingControls() {
+            if (!isProMode) {
+                openModal('pro-modal');
+                document.getElementById('hook-duration-slider').value = customHookDuration;
+                document.getElementById('crossfade-slider').value = crossfadeDuration;
+                return;
+            }
+            customHookDuration = parseInt(document.getElementById('hook-duration-slider').value, 10);
+            crossfadeDuration = parseInt(document.getElementById('crossfade-slider').value, 10);
+            document.getElementById('hook-duration-val').textContent = `${customHookDuration}s`;
+            document.getElementById('crossfade-val').textContent = `${crossfadeDuration}s`;
+        }
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function triggerSoundEffect(type) {
+            if (!isProMode) {
+                openModal('pro-modal');
+                showToast('Unlock Pro to use the DJ Soundboard!', 'info');
+                return;
+            }
+            try {
+                const ctx = getAudioContext();
+                const now = ctx.currentTime;
+
+                if (type === 'airhorn') {
+                    [440, 554.37, 659.25].forEach(freq => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.frequency.exponentialRampToValueAtTime(freq * 0.96, now + 0.55);
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.6);
+                    });
+                } else if (type === 'rewind') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(900, now);
+                    osc.frequency.exponentialRampToValueAtTime(120, now + 0.45);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                } else if (type === 'laser') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1400, now);
+                    osc.frequency.exponentialRampToValueAtTime(180, now + 0.3);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'bassdrop') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.exponentialRampToValueAtTime(36, now + 0.8);
+                    gain.gain.setValueAtTime(0.6, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.85);
+                } else if (type === 'cheer') {
+                    const bufferSize = ctx.sampleRate * 0.9;
+                    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+                    }
+                    const noise = ctx.createBufferSource();
+                    noise.buffer = buffer;
+                    const filter = ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(1200, now);
+                    const gain = ctx.createGain();
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(ctx.destination);
+                    noise.start(now);
+                }
+            } catch (err) {
+                console.error('Audio playback error:', err);
+            }
+        }
+
+        // --- 7. MODALS & TOASTS (NO ALERT/CONFIRM) ---
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) {
+                modal.classList.remove('hidden', 'pointer-events-none');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) {
+                modal.classList.add('hidden', 'pointer-events-none');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function handleContactSubmit(e) {
+            e.preventDefault();
+            closeModal('contact-modal');
+            e.target.reset();
+            showToast('Message sent! We will get back to you soon.', 'success');
+        }
+
+        function simulateCheckout(item) {
+            closeModal('pro-modal');
+            closeModal('tip-modal');
+            showToast(`Redirecting to checkout for ${item}...`, 'success');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const borderColor = type === 'success' ? 'border-green-500/50 text-green-300' : 'border-neonCyan/50 text-neonCyan';
+            toast.className = `glass px-4 py-3 rounded-xl border ${borderColor} text-xs sm:text-sm font-semibold shadow-lg pointer-events-auto transition-all duration-300`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
