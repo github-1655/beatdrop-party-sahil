@@ -1,4 +1,5 @@
 require('dotenv').config();
+const yts = require('yt-search');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -187,6 +188,28 @@ app.post('/api/contact', async (req, res) => {
 // Fallback to serve index.html
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/api/search', async (req, res) => {
+  try {
+    const query = req.query.q;
+    if (!query) return res.status(400).json({ error: 'Missing query' });
+
+    // Adding "lyrical" or "audio" helps avoid label embed blocks on official videos
+    const result = await yts(`${query} audio`);
+    const topVideo = result.videos[0];
+
+    if (!topVideo) return res.status(404).json({ error: 'No results found' });
+
+    res.json({
+      id: topVideo.videoId,
+      title: topVideo.title,
+      author: topVideo.author.name
+    });
+  } catch (err) {
+    console.error('Search error:', err);
+    res.status(500).json({ error: 'Search failed' });
+  }
 });
 
 app.listen(PORT, () => {
